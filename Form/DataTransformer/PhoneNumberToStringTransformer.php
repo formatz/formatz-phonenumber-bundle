@@ -14,32 +14,19 @@ use libphonenumber\PhoneNumberUtil;
 use Symfony\Component\Form\DataTransformerInterface;
 use Symfony\Component\Form\Exception\TransformationFailedException;
 
+/**
+ * @implements DataTransformerInterface<string, string>
+ */
 class PhoneNumberToStringTransformer implements DataTransformerInterface
 {
     /**
-     * Default region code.
-     *
-     * @var string
+     * @param string|null $defaultRegion Default region code (e.g. "CH")
+     * @param mixed       $format        Storage format, a libphonenumber\PhoneNumberFormat value
      */
-    private $defaultRegion;
-
-    /**
-     * Display format.
-     *
-     * @var int
-     */
-    private $format;
-
-    /**
-     * PhoneNumberToStringTransformer constructor.
-     *
-     * @param string $defaultRegion
-     * @param int    $format
-     */
-    public function __construct($defaultRegion, $format)
-    {
-        $this->defaultRegion = $defaultRegion;
-        $this->format = $format;
+    public function __construct(
+        private readonly ?string $defaultRegion,
+        private readonly mixed $format,
+    ) {
     }
 
     /**
@@ -69,16 +56,16 @@ class PhoneNumberToStringTransformer implements DataTransformerInterface
      *
      * @throws TransformationFailedException When the transformation fails
      */
-    public function transform(mixed $phoneNumber): mixed
+    public function transform(mixed $value): mixed
     {
-        if (null === $phoneNumber) {
+        if (null === $value || '' === $value) {
             return '';
         }
 
         $phoneUtil = PhoneNumberUtil::getInstance();
 
         try {
-            $phoneNumber = $phoneUtil->parse((string)$phoneNumber, $this->defaultRegion);
+            $phoneNumber = $phoneUtil->parse((string) $value, $this->defaultRegion);
         } catch (NumberParseException $e) {
             //treat like is empty
             return '';
@@ -111,16 +98,20 @@ class PhoneNumberToStringTransformer implements DataTransformerInterface
      *
      * @throws TransformationFailedException When the transformation fails
      */
-    public function reverseTransform(mixed $string): mixed
+    public function reverseTransform(mixed $value): mixed
     {
-        if (empty($string)) {
+        if (null === $value || '' === $value) {
             return null;
+        }
+
+        if (!\is_scalar($value)) {
+            throw new TransformationFailedException('Expected a string.');
         }
 
         $phoneUtil = PhoneNumberUtil::getInstance();
 
         try {
-            return $phoneUtil->format($phoneUtil->parse($string, $this->defaultRegion), $this->format);
+            return $phoneUtil->format($phoneUtil->parse((string) $value, $this->defaultRegion), $this->format);
         } catch (NumberParseException $e) {
             throw new TransformationFailedException($e->getMessage(), $e->getCode(), $e);
         }
